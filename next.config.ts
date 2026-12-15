@@ -1,9 +1,18 @@
+
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+
+  // Keep pdf-parse outside the Turbopack bundle
+  serverExternalPackages: ["pdf-parse"],
+
+
+output: "standalone",
+
+
+
   turbopack: {
     rules: {
       "*.css": {

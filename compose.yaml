@@ -1,0 +1,31 @@
+
+services:
+  talentflow-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        DATABASE_URL: "postgresql://build:build@localhost:5432/build"
+        AUTH_SECRET: "build-only-placeholder"
+
+    container_name: talentflow-app
+
+    ports:
+      - "3000:3000"
+
+    env_file:
+      - .env
+
+    environment:
+      DATABASE_URL: ${DOCKER_DATABASE_URL:?Add DOCKER_DATABASE_URL to .env}
+
+    volumes:
+      - talentflow-resumes:/app/storage/resumes
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    restart: unless-stopped
+
+volumes:
+  talentflow-resumes:
