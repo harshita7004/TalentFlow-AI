@@ -62,24 +62,32 @@ export default function RecruiterApplicationsPage() {
     setError("");
 
     try {
-      const response = await fetch(`/api/applications/${id}`, {
+      const response = await fetch("/api/applications", {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({
+          applicationId: id,
+          status,
+        }),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || data.error || "Status update failed.");
+        throw new Error(
+          data.message || data.error || "Status update failed."
+        );
       }
 
       setApplications((previous) =>
         previous.map((application) =>
           application.id === id
-            ? { ...application, status }
+            ? {
+                ...application,
+                status: data.application?.status ?? status,
+              }
             : application
         )
       );
