@@ -15,6 +15,17 @@ type ScreeningResult = {
   uploadedAt: string;
 };
 
+type ScreeningOutcome = {
+  candidateName: string;
+  jobTitle: string;
+  score: number;
+  matchedSkills: string[];
+  missingSkills: string[];
+  totalRequiredSkills: number;
+  screeningType: string;
+  recommendation: string;
+};
+
 export default function ScreeningPage() {
   const [results, setResults] = useState<ScreeningResult[]>([]);
   const [jobs, setJobs] = useState<{ id: string; title: string }[]>([]);
@@ -23,8 +34,12 @@ export default function ScreeningPage() {
   const [screeningId, setScreeningId] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [outcome, setOutcome] = useState<ScreeningOutcome | null>(null);
 
   async function loadData() {
+    setLoading(true);
+    setError("");
+
     try {
       const [jobsResponse, resultsResponse] = await Promise.all([
         fetch("/api/jobs"),
@@ -61,6 +76,7 @@ export default function ScreeningPage() {
     setScreeningId(result.resumeId);
     setMessage("");
     setError("");
+    setOutcome(null);
 
     try {
       const response = await fetch("/api/screening", {
@@ -78,9 +94,8 @@ export default function ScreeningPage() {
         throw new Error(data.message || "Unable to process resume.");
       }
 
-      setMessage(
-        `Resume retrieved for ${data.candidateName}. PDF text extraction and skill scoring are not implemented yet.`
-      );
+      setOutcome(data as ScreeningOutcome);
+      setMessage(data.message || "Resume screening completed.");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Screening failed."
@@ -98,11 +113,12 @@ export default function ScreeningPage() {
     <main className="min-h-screen bg-gray-50 px-6 py-10">
       <div className="mx-auto max-w-6xl">
         <h1 className="text-3xl font-bold text-gray-900">
-          AI Resume Screening
+          Resume Screening
         </h1>
 
         <p className="mt-2 text-gray-600">
-          Review applicant resumes for your job openings.
+          Review applicant resumes and compare their technical skills
+          with your job requirements.
         </p>
 
         <section className="mt-8 rounded-xl border bg-white p-6 shadow-sm">
@@ -112,8 +128,13 @@ export default function ScreeningPage() {
 
           <select
             value={jobId}
-            onChange={(event) => setJobId(event.target.value)}
-            className="mt-3 block w-full max-w-md rounded-lg border border-gray-300 bg-white p-3"
+            onChange={(event) => {
+              setJobId(event.target.value);
+              setOutcome(null);
+              setMessage("");
+              setError("");
+            }}
+            className="mt-3 block w-full max-w-md rounded-lg border border-gray-300 bg-white p-3 text-gray-900"
           >
             <option value="">All Jobs</option>
             {jobs.map((job) => (
@@ -134,6 +155,107 @@ export default function ScreeningPage() {
           <p className="mt-5 rounded-lg bg-red-100 p-4 text-red-700">
             {error}
           </p>
+        )}
+
+        {outcome && (
+          <section className="mt-6 rounded-xl border border-blue-200 bg-white p-6 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">
+                  Screening Result
+                </h2>
+                <p className="mt-1 text-gray-600">
+                  {outcome.candidateName} · {outcome.jobTitle}
+                </p>
+              </div>
+
+              <div className="text-right">
+                <p className="text-sm text-gray-500">Skill Match</p>
+                <p className="text-3xl font-bold text-blue-700">
+                  {outcome.score}%
+                </p>
+              </div>
+            </div>
+
+            <div
+              className="mt-4 h-3 overflow-hidden rounded-full bg-gray-200"
+              role="progressbar"
+              aria-valuenow={outcome.score}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Resume skill match percentage"
+            >
+              <div
+                className="h-full rounded-full bg-blue-600 transition-all"
+                style={{
+                  width: `${Math.max(0, Math.min(100, outcome.score))}%`,
+                }}
+              />
+            </div>
+
+            <div className="mt-5 grid gap-5 md:grid-cols-2">
+              <div>
+                <h3 className="font-semibold text-green-700">
+                  Matched Skills ({outcome.matchedSkills.length})
+                </h3>
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {outcome.matchedSkills.length > 0 ? (
+                    outcome.matchedSkills.map((skill) => (
+                      <span
+                        key={skill}
+                        className="rounded-full bg-green-100 px-3 py-1 text-sm text-green-800"
+                      >
+                        {skill}
+                      </span>
+                    ))
+                  ) : (
+                    <p className="text-sm text-gray-500">
+                      No matching skills found.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="font-semibold text-red-700">
+                  Missing Skills ({outcome.missingSkills.length})
+                </h3>
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {outcome.missingSkills.length > 0 ? (
+                    outcome.missingSkills.map((skill) => (
+                      <span
+                        key={skill}
+                        className="rounded-full bg-red-100 px-3 py-1 text-sm text-red-800"
+                      >
+                        {skill}
+                      </span>
+                    ))
+                  ) : (
+                    <p className="text-sm text-gray-500">
+                      No missing skills.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 rounded-lg bg-blue-50 p-4">
+              <h3 className="font-semibold text-gray-900">
+                Recommendation
+              </h3>
+              <p className="mt-2 text-gray-700">
+                {outcome.recommendation}
+              </p>
+              <p className="mt-2 text-xs text-gray-500">
+                Screening method: {outcome.screeningType}
+              </p>
+              <p className="mt-1 text-xs text-gray-500">
+                Required skills evaluated: {outcome.totalRequiredSkills}
+              </p>
+            </div>
+          </section>
         )}
 
         {loading ? (
@@ -168,6 +290,11 @@ export default function ScreeningPage() {
                     </p>
 
                     <p className="mt-1 text-sm text-gray-500">
+                      Uploaded:{" "}
+                      {new Date(result.uploadedAt).toLocaleDateString()}
+                    </p>
+
+                    <p className="mt-1 text-sm text-gray-500">
                       Application status: {result.status}
                     </p>
                   </div>
@@ -190,7 +317,7 @@ export default function ScreeningPage() {
                   <button
                     type="button"
                     onClick={() => screenResume(result)}
-                    disabled={screeningId === result.resumeId}
+                    disabled={screeningId !== ""}
                     className="rounded-lg bg-blue-600 px-5 py-2 text-white hover:bg-blue-700 disabled:bg-gray-400"
                   >
                     {screeningId === result.resumeId
